@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ARCADE FLIX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    * { font-family: 'Press Start 2P', cursive; }
+    body { background-color: #111827; }
+
+    .glow-green { box-shadow: 0 0 12px rgba(74, 222, 128, 0.8); }
+    .glow-purple { box-shadow: 0 0 12px rgba(168, 85, 247, 0.8); }
+    .glow-pink { box-shadow: 0 0 12px rgba(236, 72, 153, 0.8); }
+
+    .arcade-btn {
+      transition: all 0.15s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .arcade-btn:hover { transform: translateY(-2px); }
+    .arcade-btn:active { transform: translateY(1px); }
+    .arcade-btn::after {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+      transition: 0.4s;
+    }
+    .arcade-btn:hover::after { left: 100%; }
+
+    .card {
+      transition: all 0.2s ease;
+      border: 1px solid #374151;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: #6B7280;
+    }
+
+    .pixel-input {
+      background: #1F2937;
+      color: white;
+      border: 2px solid #374151;
+      border-radius: 8px;
+      padding: 12px;
+      width: 100%;
+      font-size: 10px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .pixel-input:focus { border-color: #A855F7; }
+
+    .notification {
+      position: fixed;
+      top: 20px; right: 20px;
+      z-index: 1000;
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: all 0.3s ease;
+      pointer-events: none;
+    }
+    .notification.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Password screen */
+    #password-screen {
+      position: fixed;
+      inset: 0;
+      background: #111827;
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .scanline {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.05) 2px,
+        rgba(0,0,0,0.05) 4px
+      );
+      z-index: 999;
+    }
+
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+    select.pixel-input option { background: #1F2937; }
+  </style>
+</head>
+<body class="min-h-screen text-white">
+
+  <!-- Scanlines overlay -->
+  <div class="scanline"></div>
+
+  <!-- Notification -->
+  <div id="notification" class="notification">
+    <div id="notif-inner" class="px-6 py-3 rounded-lg border-2 text-xs"></div>
+  </div>
+
+  <!-- PASSWORD SCREEN -->
+  <div id="password-screen">
+    <div class="text-center px-6 max-w-sm w-full">
+      <h1 class="text-3xl md:text-4xl mb-2 bg-gradient-to-r from-pink-500 via-purple-400 to-green-400 bg-clip-text text-transparent">
+        ARCADE FLIX
+      </h1>
+      <p class="text-gray-500 text-xs mb-10">Accès privé</p>
+
+      <div class="bg-gray-800 border-2 border-purple-700 rounded-xl p-6">
+        <p class="text-purple-400 text-xs mb-4">
+          <i class="fas fa-lock mr-2"></i>MOT DE PASSE
+        </p>
+        <input id="password-input" type="password" placeholder="••••••••"
+          class="pixel-input text-center mb-4 tracking-widest"
+          autocomplete="off">
+        <div id="password-error" class="text-red-400 text-xs mb-3 hidden">
+          <i class="fas fa-times mr-1"></i>Mot de passe incorrect
+        </div>
+        <button id="password-submit" class="arcade-btn bg-purple-700 hover:bg-purple-600 w-full py-3 rounded-lg text-xs glow-purple">
+          <i class="fas fa-sign-in-alt mr-2"></i>ENTRER
+        </button>
+      </div>
+
+      <p class="text-gray-700 text-xs mt-6">v2.0</p>
+    </div>
+  </div>
+
+  <!-- MAIN APP (hidden until password ok) -->
+  <div id="app" class="hidden max-w-3xl mx-auto px-4 py-8">
+
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <h1 class="text-3xl md:text-4xl mb-2 bg-gradient-to-r from-pink-500 via-purple-400 to-green-400 bg-clip-text text-transparent">
+        ARCADE FLIX
+      </h1>
+      <p class="text-gray-500 text-xs mb-6">Recommandations culturelles du cercle</p>
+
+      <!-- Stats -->
+      <div class="flex justify-center gap-4">
+        <div class="bg-gray-800 border border-purple-800 px-4 py-2 rounded-lg flex items-center gap-2">
+          <i class="fas fa-lightbulb text-yellow-400 text-xs"></i>
+          <span class="text-gray-400 text-xs">RECOS</span>
+          <span id="count-recos" class="text-yellow-400 text-xs">00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="grid grid-cols-2 gap-3 mb-6">
+      <button id="tab-browse" class="arcade-btn bg-purple-700 py-3 rounded-lg text-xs glow-purple">
+        <i class="fas fa-th-list mr-2"></i>PARCOURIR
+      </button>
+      <button id="tab-suggest" class="arcade-btn bg-gray-700 hover:bg-gray-600 py-3 rounded-lg text-xs">
+        <i class="fas fa-plus mr-2"></i>SUGGÉRER
+      </button>
+    </div>
+
+    <!-- BROWSE VIEW -->
+    <div id="view-browse">
+
+      <!-- Filters -->
+      <div class="flex gap-2 mb-4 overflow-x-auto scrollbar-hide pb-1">
+        <button class="filter-btn active arcade-btn bg-purple-700 px-3 py-2 rounded-lg text-xs whitespace-nowrap" data-cat="all">
+          TOUT
+        </button>
+        <button class="filter-btn arcade-btn bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs whitespace-nowrap" data-cat="Film">FILM</button>
+        <button class="filter-btn arcade-btn bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs whitespace-nowrap" data-cat="Série">SÉRIE</button>
+        <button class="filter-btn arcade-btn bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs whitespace-nowrap" data-cat="Documentaire">DOCU</button>
+        <button class="filter-btn arcade-btn bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs whitespace-nowrap" data-cat="Podcast">PODCAST</button>
+        <button class="filter-btn arcade-btn bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs whitespace-nowrap" data-cat="Livre">LIVRE</button>
+        <button class="filter-btn arcade-btn bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs whitespace-nowrap" data-cat="BD / Manga">BD/MANGA</button>
+        <button class="filter-btn arcade-btn bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs whitespace-nowrap" data-cat="Jeu vidéo">JEU</button>
+        <button class="filter-btn arcade-btn bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs whitespace-nowrap" data-cat="Musique">MUSIQUE</button>
+        <button class="filter-btn arcade-btn bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs whitespace-nowrap" data-cat="YouTube">YOUTUBE</button>
+      </div>
+
+      <!-- Sort -->
+      <div class="flex justify-end mb-4">
+        <select id="sort-select" class="pixel-input w-auto text-xs px-3 py-2">
+          <option value="date">RÉCENTS</option>
+          <option value="votes">POPULAIRES</option>
+        </select>
+      </div>
+
+      <!-- Cards container -->
+      <div id="recos-container" class="space-y-4">
+        <div id="empty-state" class="text-center text-gray-600 py-16">
+          <i class="fas fa-tv text-4xl mb-4 block"></i>
+          <p class="text-xs">Aucune reco pour le moment.<br><br>Soyez le premier !</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUGGEST VIEW (hidden by default) -->
+    <div id="view-suggest" class="hidden">
+      <div class="bg-gray-800 border-2 border-green-700 rounded-xl p-6">
+        <h3 class="text-green-400 text-sm mb-6 text-center">
+          <i class="fas fa-plus-circle mr-2"></i>NOUVELLE RECOMMANDATION
+        </h3>
+
+        <div class="space-y-4">
+
+          <div>
+            <label class="block text-yellow-400 text-xs mb-2">TITRE *</label>
+            <input id="s-title" type="text" placeholder="Titre du contenu" class="pixel-input">
+          </div>
+
+          <div>
+            <label class="block text-yellow-400 text-xs mb-2">CATÉGORIE *</label>
+            <select id="s-category" class="pixel-input">
+              <option value="">— Choisir —</option>
+              <option>Film</option>
+              <option>Série</option>
+              <option>Documentaire</option>
+              <option>Podcast</option>
+              <option>Livre</option>
+              <option>BD / Manga</option>
+              <option>Jeu vidéo</option>
+              <option>Jeu de société</option>
+              <option>Musique / Album</option>
+              <option>Chaîne YouTube</option>
+              <option>Spectacle</option>
+              <option>Autre</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-yellow-400 text-xs mb-2">POURQUOI C'EST GÉNIAL *</label>
+            <textarea id="s-reason" rows="4" placeholder="Convaincs-nous en quelques mots..." class="pixel-input resize-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-yellow-400 text-xs mb-2">LIEN <span class="text-gray-500">(optionnel)</span></label>
+            <input id="s-link" type="url" placeholder="https://..." class="pixel-input">
+          </div>
+
+          <div>
+            <label class="block text-yellow-400 text-xs mb-2">PSEUDO <span class="text-gray-500">(optionnel)</span></label>
+            <input id="s-name" type="text" placeholder="Anonyme" class="pixel-input">
+          </div>
+
+          <button id="submit-reco" class="arcade-btn bg-green-700 hover:bg-green-600 w-full py-3 rounded-lg text-xs mt-2 glow-green">
+            <i class="fas fa-paper-plane mr-2"></i>ENVOYER MA RECO
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /app -->
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, increment, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // Config Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyDUvUeV-8CrFEMTqi49b_oZPMYY4X0zK4s",
+      authDomain: "arcadeflix-a9b05.firebaseapp.com",
+      projectId: "arcadeflix-a9b05",
+      storageBucket: "arcadeflix-a9b05.firebasestorage.app",
+      messagingSenderId: "548960046098",
+      appId: "1:548960046098:web:fae054918525ee7154dccb"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // ── PASSWORD ──────────────────────────────────────────────
+    const PASSWORD = "arcadeflix2025"; // change ici
+
+    function checkPassword() {
+      const val = document.getElementById('password-input').value;
+      if (val === PASSWORD) {
+        sessionStorage.setItem('af_auth', '1');
+        document.getElementById('password-screen').style.display = 'none';
+        document.getElementById('app').classList.remove('hidden');
+        loadRecos();
+      } else {
+        document.getElementById('password-error').classList.remove('hidden');
+        document.getElementById('password-input').value = '';
+      }
+    }
+
+    // Auto-login si déjà authentifié dans la session
+    if (sessionStorage.getItem('af_auth') === '1') {
+      document.getElementById('password-screen').style.display = 'none';
+      document.getElementById('app').classList.remove('hidden');
+    }
+
+    document.getElementById('password-submit').addEventListener('click', checkPassword);
+    document.getElementById('password-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') checkPassword();
+    });
+
+    // ── NAVIGATION ────────────────────────────────────────────
+    const tabBrowse = document.getElementById('tab-browse');
+    const tabSuggest = document.getElementById('tab-suggest');
+    const viewBrowse = document.getElementById('view-browse');
+    const viewSuggest = document.getElementById('view-suggest');
+
+    tabBrowse.addEventListener('click', () => {
+      viewBrowse.classList.remove('hidden');
+      viewSuggest.classList.add('hidden');
+      tabBrowse.className = 'arcade-btn bg-purple-700 py-3 rounded-lg text-xs glow-purple';
+      tabSuggest.className = 'arcade-btn bg-gray-700 hover:bg-gray-600 py-3 rounded-lg text-xs';
+    });
+
+    tabSuggest.addEventListener('click', () => {
+      viewSuggest.classList.remove('hidden');
+      viewBrowse.classList.add('hidden');
+      tabSuggest.className = 'arcade-btn bg-green-700 py-3 rounded-lg text-xs glow-green';
+      tabBrowse.className = 'arcade-btn bg-gray-700 hover:bg-gray-600 py-3 rounded-lg text-xs';
+    });
+
+    // ── FILTERS ───────────────────────────────────────────────
+    let currentFilter = 'all';
+    let currentSort = 'date';
+    let allRecos = [];
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.className = 'filter-btn arcade-btn bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs whitespace-nowrap';
+        });
+        btn.className = 'filter-btn active arcade-btn bg-purple-700 px-3 py-2 rounded-lg text-xs whitespace-nowrap';
+        currentFilter = btn.dataset.cat;
+        renderRecos();
+      });
+    });
+
+    document.getElementById('sort-select').addEventListener('change', e => {
+      currentSort = e.target.value;
+      renderRecos();
+    });
+
+    // ── CATEGORY COLORS ───────────────────────────────────────
+    function getCatColor(cat) {
+      const map = {
+        'Film': 'text-purple-400 border-purple-700',
+        'Série': 'text-pink-400 border-pink-700',
+        'Documentaire': 'text-blue-400 border-blue-700',
+        'Podcast': 'text-orange-400 border-orange-700',
+        'Livre': 'text-red-400 border-red-700',
+        'BD / Manga': 'text-yellow-400 border-yellow-700',
+        'Jeu vidéo': 'text-green-400 border-green-700',
+        'Jeu de société': 'text-teal-400 border-teal-700',
+        'Musique / Album': 'text-indigo-400 border-indigo-700',
+        'Chaîne YouTube': 'text-red-400 border-red-700',
+        'Spectacle': 'text-fuchsia-400 border-fuchsia-700',
+        'Autre': 'text-gray-400 border-gray-600',
+      };
+      return map[cat] || 'text-gray-400 border-gray-600';
+    }
+
+    function getLinkLabel(url) {
+      if (!url) return null;
+      if (url.includes('imdb.com')) return { label: 'IMDb', icon: 'fas fa-film' };
+      if (url.includes('allocine')) return { label: 'AlloCiné', icon: 'fas fa-film' };
+      if (url.includes('steampowered')) return { label: 'Steam', icon: 'fas fa-gamepad' };
+      if (url.includes('youtube')) return { label: 'YouTube', icon: 'fab fa-youtube' };
+      if (url.includes('spotify')) return { label: 'Spotify', icon: 'fab fa-spotify' };
+      if (url.includes('goodreads')) return { label: 'Goodreads', icon: 'fas fa-book' };
+      return { label: 'Lien', icon: 'fas fa-external-link-alt' };
+    }
+
+    // ── RENDER ────────────────────────────────────────────────
+    function renderRecos() {
+      const container = document.getElementById('recos-container');
+      const empty = document.getElementById('empty-state');
+
+      let filtered = currentFilter === 'all'
+        ? [...allRecos]
+        : allRecos.filter(r => r.category === currentFilter);
+
+      if (currentSort === 'votes') {
+        filtered.sort((a, b) => (b.votes || 0) - (a.votes || 0));
+      } else {
+        filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
+      }
+
+      // Clear existing cards (keep empty state)
+      container.querySelectorAll('.reco-card').forEach(c => c.remove());
+
+      if (filtered.length === 0) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      filtered.forEach(reco => {
+        const catColor = getCatColor(reco.category);
+        const link = getLinkLabel(reco.link);
+        const voted = localStorage.getItem('voted_' + reco.id);
+
+        const card = document.createElement('div');
+        card.className = 'reco-card card bg-gray-800 rounded-xl p-5';
+        card.innerHTML = `
+          <div class="flex justify-between items-start mb-3">
+            <div class="flex-1 pr-3">
+              <h3 class="text-white text-sm mb-2 leading-relaxed">${escapeHtml(reco.title)}</h3>
+              <span class="text-xs border px-2 py-1 rounded ${catColor}">${reco.category}</span>
+            </div>
+            <button class="vote-btn arcade-btn flex-shrink-0 flex flex-col items-center gap-1 px-3 py-2 rounded-lg border ${voted ? 'border-yellow-500 text-yellow-400' : 'border-gray-600 text-gray-400 hover:border-yellow-500 hover:text-yellow-400'}"
+              data-id="${reco.id}">
+              <i class="fas fa-thumbs-up text-xs"></i>
+              <span class="text-xs vote-count">${reco.votes || 0}</span>
+            </button>
+          </div>
+
+          <p class="text-gray-300 text-xs leading-relaxed mb-3">"${escapeHtml(reco.reason)}"</p>
+
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-gray-600">~ ${escapeHtml(reco.name || 'Anonyme')}</span>
+            <div class="flex items-center gap-3">
+              ${link ? `<a href="${reco.link}" target="_blank" rel="noopener" class="text-blue-400 hover:text-blue-300"><i class="${link.icon} mr-1"></i>${link.label}</a>` : ''}
+              <span class="text-gray-700">${new Date(reco.date).toLocaleDateString('fr-FR')}</span>
+            </div>
+          </div>
+
+          <!-- Comments -->
+          <div class="mt-4 pt-4 border-t border-gray-700">
+            <button class="toggle-comments text-gray-500 hover:text-gray-300 text-xs" data-id="${reco.id}">
+              <i class="fas fa-comment mr-1"></i>Commentaires (<span class="comment-count-${reco.id}">...</span>)
+            </button>
+            <div class="comments-section hidden mt-3" id="comments-${reco.id}">
+              <div class="comments-list space-y-2 mb-3" id="comments-list-${reco.id}"></div>
+              <div class="flex gap-2">
+                <input type="text" placeholder="Ajouter un commentaire..." maxlength="280"
+                  class="pixel-input text-xs py-2 flex-1" id="comment-input-${reco.id}">
+                <button class="send-comment arcade-btn bg-gray-700 hover:bg-gray-600 px-3 py-2 rounded-lg text-xs border border-gray-600"
+                  data-id="${reco.id}">
+                  <i class="fas fa-paper-plane"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        container.appendChild(card);
+
+        // Load comment count
+        loadCommentCount(reco.id);
+      });
+
+      // Bind vote buttons
+      document.querySelectorAll('.vote-btn').forEach(btn => {
+        btn.addEventListener('click', () => vote(btn.dataset.id));
+      });
+
+      // Bind comment toggles
+      document.querySelectorAll('.toggle-comments').forEach(btn => {
+        btn.addEventListener('click', () => toggleComments(btn.dataset.id));
+      });
+
+      // Bind send comment
+      document.querySelectorAll('.send-comment').forEach(btn => {
+        btn.addEventListener('click', () => sendComment(btn.dataset.id));
+      });
+    }
+
+    // ── LOAD RECOS ────────────────────────────────────────────
+    function loadRecos() {
+      const q = query(collection(db, 'recos'), orderBy('date', 'desc'));
+      onSnapshot(q, snapshot => {
+        allRecos = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        document.getElementById('count-recos').textContent =
+          allRecos.length.toString().padStart(2, '0');
+        renderRecos();
+      });
+    }
+
+    // ── SUBMIT RECO ───────────────────────────────────────────
+    document.getElementById('submit-reco').addEventListener('click', async () => {
+      const title = document.getElementById('s-title').value.trim();
+      const category = document.getElementById('s-category').value;
+      const reason = document.getElementById('s-reason').value.trim();
+      const link = document.getElementById('s-link').value.trim();
+      const name = document.getElementById('s-name').value.trim();
+
+      if (!title) return notify('Titre obligatoire !', 'red');
+      if (!category) return notify('Choisis une catégorie !', 'red');
+      if (!reason) return notify('Dis-nous pourquoi c\'est génial !', 'red');
+
+      const btn = document.getElementById('submit-reco');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>ENVOI...';
+
+      try {
+        await addDoc(collection(db, 'recos'), {
+          title, category, reason,
+          link: link || null,
+          name: name || 'Anonyme',
+          date: new Date().toISOString(),
+          votes: 0
+        });
+
+        // Reset form
+        document.getElementById('s-title').value = '';
+        document.getElementById('s-category').value = '';
+        document.getElementById('s-reason').value = '';
+        document.getElementById('s-link').value = '';
+        document.getElementById('s-name').value = '';
+
+        notify('Reco envoyée ! Merci 🎮', 'green');
+
+        // Switch to browse
+        tabBrowse.click();
+      } catch(e) {
+        notify('Erreur : ' + e.message, 'red');
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>ENVOYER MA RECO';
+    });
+
+    // ── VOTE ──────────────────────────────────────────────────
+    async function vote(id) {
+      if (localStorage.getItem('voted_' + id)) {
+        return notify('Tu as déjà voté pour ça !', 'yellow');
+      }
+      try {
+        await updateDoc(doc(db, 'recos', id), { votes: increment(1) });
+        localStorage.setItem('voted_' + id, '1');
+        notify('Vote comptabilisé ! 👍', 'green');
+      } catch(e) {
+        notify('Erreur lors du vote', 'red');
+      }
+    }
+
+    // ── COMMENTS ─────────────────────────────────────────────
+    async function loadCommentCount(recoId) {
+      const snap = await getDocs(collection(db, 'recos', recoId, 'comments'));
+      const el = document.querySelector(`.comment-count-${recoId}`);
+      if (el) el.textContent = snap.size;
+    }
+
+    function toggleComments(recoId) {
+      const section = document.getElementById('comments-' + recoId);
+      if (section.classList.contains('hidden')) {
+        section.classList.remove('hidden');
+        loadComments(recoId);
+      } else {
+        section.classList.add('hidden');
+      }
+    }
+
+    async function loadComments(recoId) {
+      const listEl = document.getElementById('comments-list-' + recoId);
+      listEl.innerHTML = '<p class="text-gray-600 text-xs">Chargement...</p>';
+      const snap = await getDocs(
+        query(collection(db, 'recos', recoId, 'comments'), orderBy('date', 'asc'))
+      );
+      if (snap.empty) {
+        listEl.innerHTML = '<p class="text-gray-600 text-xs">Aucun commentaire.</p>';
+        return;
+      }
+      listEl.innerHTML = '';
+      snap.forEach(d => {
+        const c = d.data();
+        const el = document.createElement('div');
+        el.className = 'bg-gray-700 rounded-lg px-3 py-2 text-xs';
+        el.innerHTML = `
+          <span class="text-gray-300">${escapeHtml(c.text)}</span>
+          <span class="text-gray-600 ml-2">~ ${escapeHtml(c.name || 'Anonyme')}</span>
+        `;
+        listEl.appendChild(el);
+      });
+    }
+
+    async function sendComment(recoId) {
+      const input = document.getElementById('comment-input-' + recoId);
+      const text = input.value.trim();
+      if (!text) return;
+      if (text.length > 280) return notify('280 caractères max !', 'red');
+
+      try {
+        await addDoc(collection(db, 'recos', recoId, 'comments'), {
+          text,
+          name: 'Anonyme',
+          date: new Date().toISOString()
+        });
+        input.value = '';
+        loadComments(recoId);
+        loadCommentCount(recoId);
+        notify('Commentaire ajouté !', 'green');
+      } catch(e) {
+        notify('Erreur : ' + e.message, 'red');
+      }
+    }
+
+    // ── UTILS ─────────────────────────────────────────────────
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function notify(msg, color) {
+      const el = document.getElementById('notification');
+      const inner = document.getElementById('notif-inner');
+      const colors = {
+        green: 'bg-green-800 border-green-500 text-green-300',
+        red: 'bg-red-900 border-red-500 text-red-300',
+        yellow: 'bg-yellow-900 border-yellow-500 text-yellow-300',
+        blue: 'bg-blue-900 border-blue-500 text-blue-300',
+      };
+      inner.className = `px-6 py-3 rounded-lg border-2 text-xs ${colors[color] || colors.green}`;
+      inner.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 3000);
+    }
+
+    // Init si déjà auth
+    if (sessionStorage.getItem('af_auth') === '1') loadRecos();
+
+  </script>
+</body>
+</html>
